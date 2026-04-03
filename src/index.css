@@ -49,82 +49,170 @@
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
-}
-
-.dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+  --background: oklch(0.97 0.01 260);
+  --foreground: oklch(0.27 0.01 258);
+  --card: oklch(0.99 0.002 255 / 78%);
+  --card-foreground: oklch(0.24 0.01 258);
+  --popover: oklch(0.99 0.002 255 / 94%);
+  --popover-foreground: oklch(0.24 0.01 258);
+  --primary: oklch(0.54 0.08 260);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.95 0.006 255);
+  --secondary-foreground: oklch(0.28 0.01 258);
+  --muted: oklch(0.96 0.006 255);
+  --muted-foreground: oklch(0.52 0.012 255);
+  --accent: oklch(0.94 0.015 255);
+  --accent-foreground: oklch(0.24 0.01 258);
+  --destructive: oklch(0.62 0.19 27);
+  --border: oklch(0.86 0.008 255);
+  --input: oklch(0.88 0.008 255);
+  --ring: oklch(0.68 0.05 255 / 55%);
+  --chart-1: oklch(0.67 0.08 254);
+  --chart-2: oklch(0.74 0.07 185);
+  --chart-3: oklch(0.79 0.1 100);
+  --chart-4: oklch(0.63 0.08 320);
+  --chart-5: oklch(0.62 0.08 35);
+  --radius: 0.95rem;
+  --sidebar: oklch(0.985 0.003 255);
+  --sidebar-foreground: oklch(0.24 0.01 258);
+  --sidebar-primary: oklch(0.54 0.08 260);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.95 0.008 255);
+  --sidebar-accent-foreground: oklch(0.24 0.01 258);
+  --sidebar-border: oklch(0.87 0.008 255);
+  --sidebar-ring: oklch(0.68 0.05 255 / 55%);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    }
+  }
+
+  html,
+  body,
+  #root {
+    @apply h-full;
+  }
+
+  html {
+    @apply font-sans antialiased;
+  }
+
   body {
     @apply bg-background text-foreground;
-    }
-  html {
-    @apply font-sans;
-    }
+    margin: 0;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button {
+    @apply cursor-pointer;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 26%, white);
+    color: var(--foreground);
+  }
+}
+
+.helixscope-layout {
+  min-height: 0;
+  width: 100%;
+}
+
+.helixscope-layout .flexlayout__layout {
+  background: transparent;
+}
+
+.helixscope-layout .flexlayout__splitter {
+  background: transparent;
+}
+
+.helixscope-layout .flexlayout__splitter:hover,
+.helixscope-layout .flexlayout__splitter_drag {
+  background: rgba(79, 112, 216, 0.12);
+}
+
+.helixscope-layout .flexlayout__outline_rect {
+  border: 2px solid rgba(79, 112, 216, 0.45);
+  border-radius: 16px;
+}
+
+.helixscope-layout .flexlayout__tabset {
+  overflow: hidden;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.54);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 18px 40px rgba(15, 23, 42, 0.05);
+  backdrop-filter: blur(16px);
+}
+
+.helixscope-layout .flexlayout__tabset_header {
+  min-height: 42px;
+  padding-inline: 12px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(246, 249, 252, 0.86));
+}
+
+.helixscope-layout .flexlayout__tab_toolbar_button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.65rem;
+  background: transparent;
+}
+
+.helixscope-layout .flexlayout__tab_toolbar_button:hover {
+  background: rgba(15, 23, 42, 0.05);
+}
+
+.helixscope-layout .flexlayout__tab_button {
+  margin: 5px 4px 0 0;
+  border: 1px solid transparent;
+  border-radius: 12px 12px 0 0;
+  background: transparent;
+  color: #5f6b7f;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.helixscope-layout .flexlayout__tab_button:hover {
+  color: #172033;
+}
+
+.helixscope-layout .flexlayout__tab_button--selected {
+  border-color: rgba(15, 23, 42, 0.08);
+  background: rgba(255, 255, 255, 0.96);
+  color: #172033;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
+}
+
+.helixscope-layout .flexlayout__tabset_content {
+  border-top: none;
+  background: transparent;
+}
+
+.helixscope-layout .flexlayout__tab {
+  background: transparent;
+}
+
+.helixscope-layout .flexlayout__tab_button_content {
+  font-size: 12px;
+  letter-spacing: 0.01em;
+}
+
+.helixscope-layout .flexlayout__tabset_sizer {
+  background: transparent;
+}
+
+.helixscope-layout .flexlayout__drag_rect {
+  opacity: 0.92;
 }
