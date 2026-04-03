@@ -6,7 +6,7 @@ This repository is expected to stay linear and easy to replay.
 
 - Create one worktree per meaningful task when parallel work helps.
 - Keep each task branch focused on a single concern.
-- Rebase or cherry-pick into `main`.
+- Rebase or cherry-pick into `master`.
 - Do not create merge commits.
 
 ## Commit Style

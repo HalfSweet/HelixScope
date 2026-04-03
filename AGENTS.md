@@ -278,7 +278,7 @@ Do not persist unbounded raw packet buffers.
 2. Use worktrees for parallel agent work when helpful.
 3. Integrate branches by rebase or cherry-pick only.
 4. Never create merge commits.
-5. Keep `main` linearly replayable from the first commit.
+5. Keep `master` linearly replayable from the first commit.
 
 ## Maintenance Rule
 
