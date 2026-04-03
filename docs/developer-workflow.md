@@ -1,36 +1,51 @@
 # Developer Workflow
 
-This repository is expected to stay linear and easy to replay.
-
 ## Branching
 
-- Create one worktree per meaningful task when parallel work helps.
-- Keep each task branch focused on a single concern.
-- Rebase or cherry-pick into `main`.
-- Do not create merge commits.
+1. Create worktrees from `main`.
+2. Keep one concern per branch whenever practical.
+3. Use semantic commit messages.
+4. Integrate by cherry-pick or rebase only.
+5. Do not create merge commits.
 
-## Commit Style
+Example:
 
-Use semantic commit messages:
+```bash
+git worktree add -b feat/frontend-workbench ../HelixScope-frontend main
+git worktree add -b feat/backend-pipeline ../HelixScope-backend main
+```
 
-- `feat: add workspace tabs`
-- `fix: normalize serial event payloads`
-- `docs: expand architecture memory`
-- `chore: update build workflow`
+## Build Checks
 
-Keep commits small enough that they can be reviewed and reverted cleanly.
+Frontend:
 
-## Verification
+```bash
+pnpm build
+```
 
-Run the smallest useful checks before committing:
+Backend:
 
-- `pnpm build`
-- `cargo check` inside `src-tauri`
+```bash
+cd src-tauri
+cargo check
+```
 
-If you change architecture or behavior, update `AGENTS.md` in the same work.
+Desktop:
 
-## Ownership
+```bash
+pnpm tauri dev
+```
 
-- `AGENTS.md` stores the architecture contract.
-- `README.md` is the public overview.
-- `docs/` holds supporting notes for developers.
+## Integration
+
+Apply branch work back to `main` in a linear order:
+
+```bash
+git checkout main
+git cherry-pick <commit-a>
+git cherry-pick <commit-b>
+git cherry-pick <commit-c>
+```
+
+If conflicts appear, resolve them on `main`, continue the cherry-pick, and keep
+the final history linear.

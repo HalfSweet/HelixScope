@@ -39,6 +39,12 @@ The canonical data path is:
 
 Install dependencies with `pnpm install`.
 
+Bootstrap the frontend and backend shell from this repository root:
+
+```bash
+pnpm install
+```
+
 Run the desktop app during development with:
 
 ```bash
@@ -70,3 +76,18 @@ cargo check
 - VS Code
 - Tauri extension
 - rust-analyzer
+
+## Current Backend Contract
+
+The current app shell expects these Tauri commands:
+
+- `bootstrap_app_state`
+- `list_serial_ports`
+- `connect_workspace`
+- `disconnect_workspace`
+- `send_workspace_data`
+- `update_workspace_script`
+
+The current streaming event channel is:
+
+- `helixscope://workspace-event`
