@@ -1,78 +1,128 @@
 # HelixScope Architecture
 
+This file is the authoritative memory for HelixScope. When implementation details
+change, update this document first so the project stays internally consistent.
+
 ## Product Goal
 
-HelixScope is a macOS-style desktop data debugging tool built with Tauri.
-The app must stay compact, information-dense, and operator-centric.
+HelixScope is a compact macOS-style desktop data debugging tool built with
+Tauri. It is optimized for operator workflows: inspect streams, switch
+decoders, split views, and script protocol handling without losing the raw
+trace.
 
-## Design Principles
+## Non-Negotiables
 
 1. Keep transport, processing, and presentation decoupled.
-2. Every workspace tab owns an independent data pipeline.
-3. UI panels are predefined renderers over shared data streams.
-4. New transports must integrate without changing panel logic.
-5. Prefer Rust for continuous streaming, device I/O, and heavy parsing.
-6. Keep the git history linear. No merge commits are allowed.
+2. Each workspace tab owns an independent data pipeline.
+3. Panels are predefined renderers over shared data, not device owners.
+4. New transports must not require panel rewrites.
+5. Prefer Rust for streaming I/O, parsing, and long-lived background work.
+6. Keep git history linear. No merge commits.
 
-## High-Level Structure
+## Current Baseline
+
+- The repository starts from a Tauri + React scaffold.
+- The near-term milestone is a usable workbench shell.
+- Only serial transport is required first.
+- The rest of the transport surface is reserved for later adapters.
+
+## Architecture Layers
 
 ### Frontend
 
-- Stack: React 19, Vite, shadcn, Tailwind CSS, FlexLayout, Zustand.
-- Responsibility:
-  - workspace and tab management
-  - panel composition and layout persistence
-  - view-level decoding and lightweight rendering
-  - settings editors for transports and scripts
-  - event subscription to backend stream updates
+Stack:
+
+- React
+- Vite
+- shadcn
+- Tailwind CSS
+- FlexLayout
+- Zustand
+
+Frontend responsibilities:
+
+- app shell and top-level workspace tabs
+- per-workspace connection settings and status
+- panel composition, resize, docking, and layout persistence
+- text, hex, and plot presentation
+- script editor and workspace controls
+- subscription to backend events
+
+Frontend rules:
+
+- Never call transport hardware directly.
+- Never assume a transport-specific payload shape in a panel.
+- Treat workspace state as the source of truth for view rendering.
 
 ### Backend
 
-- Stack: Tauri v2, Rust.
-- Responsibility:
-  - transport lifecycle management
-  - streaming read/write tasks
-  - session registry
-  - QuickJS script execution
-  - normalized event emission to frontend
+Stack:
+
+- Tauri v2
+- Rust
+
+Backend responsibilities:
+
+- transport lifecycle management
+- session registry keyed by `workspaceId`
+- streaming read/write tasks
+- normalized event emission
+- QuickJS script execution
+
+Backend rules:
+
+- Own device access and background polling.
+- Emit normalized records rather than raw transport-specific objects.
+- Keep script execution behind a small host API.
 
 ## Runtime Model
 
-### Workspace Tab
+### Workspace
 
-Each top-level tab is a self-contained workspace with:
+Each top-level tab is a workspace with:
 
 - a transport instance
-- a transport configuration
-- an optional QuickJS pipeline script
-- a packet/event ring buffer
+- transport configuration
+- an optional QuickJS script
+- a ring buffer of normalized records
 - a FlexLayout model
-- per-panel renderer preferences
+- panel-local preferences such as decoder choice or plot options
 
-### Session Pipeline
+### Data Flow
 
-The intended data path is:
+The intended pipeline is:
 
-`transport -> raw frame -> optional script transform -> normalized records -> panel views`
+`transport -> raw frame -> optional script transform -> normalized record -> panel view`
 
-The frontend should never depend on a transport-specific payload shape.
-The backend must emit a normalized event model.
+The frontend should only see normalized events. It may derive extra display
+state, but it should not depend on transport internals.
+
+### Event Contract
+
+The backend should emit a single workspace event channel with payloads that can
+represent:
+
+- transport state changes
+- raw or normalized records
+- script diagnostics and logs
+
+This keeps the transport adapters and the UI loosely coupled.
 
 ## Transport Abstraction
 
-Backends are modeled as adapters behind a common Rust trait or equivalent service boundary.
-Target transports include:
+Transport backends should be modeled behind a common Rust service boundary.
+Expected adapter families:
 
 - serial
 - SEGGER RTT
 - TCP
 - USB bulk
 
-Only serial is required in the first milestone.
+Only serial must be implemented in milestone 1.
 
-Expected transport operations:
+Common transport operations:
 
-- enumerate capabilities or devices
+- enumerate available endpoints
 - open
 - close
 - write
@@ -81,7 +131,7 @@ Expected transport operations:
 
 ## Data Model
 
-The shared record shape should stay transport-agnostic:
+The shared record model must stay transport-agnostic. It should carry at least:
 
 - `workspaceId`
 - `timestamp`
@@ -91,11 +141,12 @@ The shared record shape should stay transport-agnostic:
 - `textPreview`
 - `metrics`
 
-Panel-specific derived data must be computed from this shared record model.
+Panels may derive view-specific data from this record, but the canonical record
+should remain stable.
 
 ## Panel System
 
-Panels are renderer presets hosted in FlexLayout.
+Panels are renderer presets hosted inside FlexLayout.
 Initial panel types:
 
 - session inspector
@@ -104,11 +155,12 @@ Initial panel types:
 - plot viewer
 - script editor
 
-Rules:
+Panel rules:
 
-1. A panel reads from workspace state instead of opening devices directly.
-2. Panels may apply view-local filters without mutating the canonical buffer.
-3. Layout persistence belongs to the workspace model, not the panel implementation.
+- A panel reads from workspace state, not from a transport directly.
+- A panel may filter or format data locally, but it must not mutate the
+  canonical buffer.
+- Layout persistence belongs to the workspace model.
 
 ## Script Engine
 
@@ -119,21 +171,25 @@ QuickJS is used for:
 - record enrichment
 - extracting numeric series for plotting
 
-The host should expose a minimal and stable API surface.
-Do not expose raw Tauri internals to user scripts.
+Script host expectations:
 
-Suggested host abilities:
+- expose a minimal, stable API
+- hide raw Tauri internals from scripts
+- allow per-workspace script updates
+- support diagnostics and logging
 
-- read packet bytes
+Suggested host capabilities:
+
+- inspect packet bytes
 - emit annotations
 - return transformed bytes
 - produce decoded text
 - emit numeric samples
-- log script diagnostics
+- log script messages
 
-## Frontend State Boundaries
+## Frontend State
 
-Recommended store slices:
+Recommended Zustand slices:
 
 - app shell state
 - workspace registry
@@ -141,8 +197,8 @@ Recommended store slices:
 - layout models
 - UI preferences
 
-Avoid deeply coupling React components to transport command calls.
 Use service modules for backend invocation and event wiring.
+Do not spread Tauri calls directly across view components.
 
 ## Persistence
 
@@ -162,7 +218,7 @@ Do not persist unbounded raw packet buffers.
 2. multi-workspace tabbed UI
 3. serial transport only
 4. text, hex, and basic plot panels
-5. FlexLayout-based custom panel composition
+5. FlexLayout-based panel composition
 6. QuickJS script execution skeleton
 7. architecture docs and clean build commands
 
@@ -172,4 +228,9 @@ Do not persist unbounded raw packet buffers.
 2. Use worktrees for parallel agent work when helpful.
 3. Integrate branches by rebase or cherry-pick only.
 4. Never create merge commits.
-5. Main branch must remain linearly replayable from the first commit.
+5. Keep `main` linearly replayable from the first commit.
+
+## Maintenance Rule
+
+If a new feature changes the architecture, update `AGENTS.md` before or together
+with the implementation. This file is the project memory, not a stale note.
