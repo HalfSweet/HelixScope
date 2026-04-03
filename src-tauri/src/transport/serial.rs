@@ -1,53 +1,130 @@
-use crate::models::{
-    now_millis, ConnectWorkspaceRequest, NormalizedRecord, PacketDirection, RawPacket,
-    SerialConnectOptions, SerialPortDescriptor, TransportState, WorkspaceEvent,
+use crate::{
+    error::{AppResult, HelixScopeError},
+    models::{
+        now_timestamp_ms, ConnectionState, SerialDataBits, SerialFlowControl, SerialParity,
+        SerialPortDescriptor, SerialPortTypeLabel, SerialStopBits, SerialTransportConfig,
+        TransportKind,
+    },
+    transport::{TransportEvent, TransportEventSender, WorkspaceTransport},
 };
-use crate::script;
-use crate::state::{emit_script_error, emit_workspace_event};
-use crate::transport::{SessionCommand, SessionCommandReceiver};
-use anyhow::{anyhow, Context as _, Result};
-use serialport::{DataBits, FlowControl, Parity, SerialPort, StopBits};
-use std::io::{ErrorKind, Read, Write};
-use std::sync::mpsc::{self};
-use std::thread;
-use std::time::Duration;
-use tauri::AppHandle;
+use async_trait::async_trait;
+use std::sync::Arc;
+use tauri::async_runtime::JoinHandle;
+use tokio::{
+    io::{split, AsyncReadExt, AsyncWriteExt, ReadHalf, WriteHalf},
+    sync::Mutex,
+};
+use tokio_serial::{
+    available_ports, DataBits, FlowControl, Parity, SerialPortBuilderExt, SerialPortType,
+    SerialStream, StopBits,
+};
 
-use crate::state::ManagedSession;
+pub struct SerialTransport {
+    config: SerialTransportConfig,
+    events: TransportEventSender,
+    writer: Mutex<WriteHalf<SerialStream>>,
+    read_task: Mutex<Option<JoinHandle<()>>>,
+}
 
-pub fn list_serial_ports() -> Result<Vec<SerialPortDescriptor>> {
-    let ports = serialport::available_ports().context("failed to enumerate serial ports")?;
+impl SerialTransport {
+    pub async fn connect(
+        workspace_id: String,
+        config: SerialTransportConfig,
+        events: TransportEventSender,
+    ) -> AppResult<Arc<Self>> {
+        if config.port_name.trim().is_empty() {
+            return Err(HelixScopeError::InvalidRequest(
+                "transport.portName must not be empty".to_string(),
+            ));
+        }
 
+        let builder = tokio_serial::new(config.port_name.clone(), config.baud_rate)
+            .data_bits(DataBits::from(config.data_bits))
+            .parity(Parity::from(config.parity))
+            .stop_bits(StopBits::from(config.stop_bits))
+            .flow_control(FlowControl::from(config.flow_control));
+        let mut port = builder.open_native_async()?;
+
+        #[cfg(unix)]
+        {
+            let _ = port.set_exclusive(false);
+        }
+
+        let (reader, writer) = split(port);
+        let transport = Arc::new(Self {
+            config: config.clone(),
+            events: events.clone(),
+            writer: Mutex::new(writer),
+            read_task: Mutex::new(None),
+        });
+
+        let read_task = spawn_read_loop(workspace_id, config, events, reader);
+        *transport.read_task.lock().await = Some(read_task);
+
+        Ok(transport)
+    }
+}
+
+#[async_trait]
+impl WorkspaceTransport for SerialTransport {
+    fn kind(&self) -> TransportKind {
+        TransportKind::Serial
+    }
+
+    async fn send(&self, bytes: &[u8]) -> AppResult<usize> {
+        let mut writer = self.writer.lock().await;
+        writer.write_all(bytes).await?;
+        writer.flush().await?;
+        Ok(bytes.len())
+    }
+
+    async fn disconnect(&self) -> AppResult<()> {
+        if let Some(read_task) = self.read_task.lock().await.take() {
+            read_task.abort();
+        }
+
+        let mut writer = self.writer.lock().await;
+        let _ = writer.flush().await;
+        let _ = writer.shutdown().await;
+        drop(writer);
+
+        let _ = self.events.send(TransportEvent::State {
+            state: ConnectionState::Disconnected,
+            message: Some(format!("Disconnected from {}", self.config.port_name)),
+        });
+
+        Ok(())
+    }
+}
+
+pub fn list_serial_ports() -> AppResult<Vec<SerialPortDescriptor>> {
+    let ports = available_ports().map_err(|error| HelixScopeError::Serial(error.to_string()))?;
     Ok(ports
         .into_iter()
         .map(|port| {
             let (port_type, manufacturer, product, serial_number, vendor_id, product_id) =
                 match port.port_type {
-                    serialport::SerialPortType::UsbPort(info) => (
-                        "usb".to_string(),
+                    SerialPortType::UsbPort(info) => (
+                        SerialPortTypeLabel::Usb,
                         info.manufacturer,
                         info.product,
                         info.serial_number,
                         Some(info.vid),
                         Some(info.pid),
                     ),
-                    serialport::SerialPortType::BluetoothPort => (
-                        "bluetooth".to_string(),
-                        None,
-                        None,
-                        None,
-                        None,
-                        None,
-                    ),
-                    serialport::SerialPortType::PciPort => {
-                        ("pci".to_string(), None, None, None, None, None)
+                    SerialPortType::BluetoothPort => {
+                        (SerialPortTypeLabel::Bluetooth, None, None, None, None, None)
                     }
-                    serialport::SerialPortType::Unknown => {
-                        ("unknown".to_string(), None, None, None, None, None)
+                    SerialPortType::PciPort => {
+                        (SerialPortTypeLabel::Pci, None, None, None, None, None)
+                    }
+                    SerialPortType::Unknown => {
+                        (SerialPortTypeLabel::Unknown, None, None, None, None, None)
                     }
                 };
 
             SerialPortDescriptor {
+                display_name: port.port_name.clone(),
                 port_name: port.port_name,
                 port_type,
                 manufacturer,
@@ -60,201 +137,88 @@ pub fn list_serial_ports() -> Result<Vec<SerialPortDescriptor>> {
         .collect())
 }
 
-pub fn spawn_serial_session(app: AppHandle, request: ConnectWorkspaceRequest) -> Result<ManagedSession> {
-    let port = open_serial_port(&request.serial)?;
-    let workspace_id = request.workspace_id.clone();
-    let read_chunk_size = request.serial.read_chunk_size.max(1);
-    let mut script_source = request.script_source.clone();
-    let (sender, receiver) = mpsc::channel();
+fn spawn_read_loop(
+    workspace_id: String,
+    config: SerialTransportConfig,
+    events: TransportEventSender,
+    mut reader: ReadHalf<SerialStream>,
+) -> JoinHandle<()> {
+    tauri::async_runtime::spawn(async move {
+        let _ = events.send(TransportEvent::State {
+            state: ConnectionState::Connected,
+            message: Some(format!(
+                "Connected workspace `{workspace_id}` to {} at {} baud",
+                config.port_name, config.baud_rate
+            )),
+        });
 
-    let handle = thread::Builder::new()
-        .name(format!("helixscope-serial-{workspace_id}"))
-        .spawn(move || run_serial_session(app, workspace_id, port, read_chunk_size, receiver, &mut script_source))
-        .context("failed to spawn serial worker thread")?;
-
-    Ok(ManagedSession {
-        sender,
-        join_handle: handle,
+        let mut buffer = vec![0_u8; config.normalized_chunk_size()];
+        loop {
+            match reader.read(&mut buffer).await {
+                Ok(0) => {
+                    let _ = events.send(TransportEvent::State {
+                        state: ConnectionState::Disconnected,
+                        message: Some(format!("Serial device {} closed", config.port_name)),
+                    });
+                    break;
+                }
+                Ok(read_count) => {
+                    let _ = events.send(TransportEvent::Frame {
+                        bytes: buffer[..read_count].to_vec(),
+                        timestamp: now_timestamp_ms(),
+                    });
+                }
+                Err(error) => {
+                    let _ = events.send(TransportEvent::State {
+                        state: ConnectionState::Error,
+                        message: Some(format!(
+                            "Serial read error on {}: {error}",
+                            config.port_name
+                        )),
+                    });
+                    break;
+                }
+            }
+        }
     })
 }
 
-fn run_serial_session(
-    app: AppHandle,
-    workspace_id: String,
-    mut port: Box<dyn SerialPort>,
-    read_chunk_size: usize,
-    receiver: SessionCommandReceiver,
-    script_source: &mut Option<String>,
-) {
-    let _ = emit_workspace_event(
-        &app,
-        WorkspaceEvent::TransportState {
-            workspace_id: workspace_id.clone(),
-            state: TransportState::Connected,
-            message: None,
-        },
-    );
-
-    let mut buffer = vec![0_u8; read_chunk_size];
-    let mut stopping = false;
-
-    while !stopping {
-        while let Ok(command) = receiver.try_recv() {
-            match command {
-                SessionCommand::Stop => {
-                    stopping = true;
-                    break;
-                }
-                SessionCommand::Write(payload) => {
-                    if let Err(error) = port.write_all(&payload).and_then(|_| port.flush()) {
-                        let _ = emit_workspace_event(
-                            &app,
-                            WorkspaceEvent::TransportState {
-                                workspace_id: workspace_id.clone(),
-                                state: TransportState::Error,
-                                message: Some(format!("serial write error: {error}")),
-                            },
-                        );
-                        stopping = true;
-                        break;
-                    }
-
-                    emit_record(
-                        &app,
-                        &workspace_id,
-                        PacketDirection::Tx,
-                        payload,
-                        script_source.as_deref(),
-                    );
-                }
-                SessionCommand::UpdateScript(next_script) => {
-                    *script_source = next_script;
-                }
-            }
-        }
-
-        if stopping {
-            break;
-        }
-
-        match port.read(&mut buffer) {
-            Ok(size) if size > 0 => {
-                emit_record(
-                    &app,
-                    &workspace_id,
-                    PacketDirection::Rx,
-                    buffer[..size].to_vec(),
-                    script_source.as_deref(),
-                );
-            }
-            Ok(_) => {}
-            Err(error) if error.kind() == ErrorKind::TimedOut => {}
-            Err(error) => {
-                let _ = emit_workspace_event(
-                    &app,
-                    WorkspaceEvent::TransportState {
-                        workspace_id: workspace_id.clone(),
-                        state: TransportState::Error,
-                        message: Some(format!("serial read error: {error}")),
-                    },
-                );
-                break;
-            }
+impl From<SerialDataBits> for DataBits {
+    fn from(value: SerialDataBits) -> Self {
+        match value {
+            SerialDataBits::Five => Self::Five,
+            SerialDataBits::Six => Self::Six,
+            SerialDataBits::Seven => Self::Seven,
+            SerialDataBits::Eight => Self::Eight,
         }
     }
-
-    let _ = emit_workspace_event(
-        &app,
-        WorkspaceEvent::TransportState {
-            workspace_id,
-            state: TransportState::Disconnected,
-            message: None,
-        },
-    );
 }
 
-fn emit_record(
-    app: &AppHandle,
-    workspace_id: &str,
-    direction: PacketDirection,
-    raw_bytes: Vec<u8>,
-    script_source: Option<&str>,
-) {
-    let packet = RawPacket {
-        workspace_id: workspace_id.to_string(),
-        timestamp: now_millis(),
-        direction,
-        raw_bytes,
-    };
-
-    let record = if let Some(source) = script_source {
-        match script::transform_packet(source, &packet) {
-            Ok(transform) => transform.apply(&packet),
-            Err(error) => {
-                emit_script_error(app, workspace_id, error.to_string());
-                Some(NormalizedRecord::from_packet(&packet))
-            }
+impl From<SerialParity> for Parity {
+    fn from(value: SerialParity) -> Self {
+        match value {
+            SerialParity::None => Self::None,
+            SerialParity::Odd => Self::Odd,
+            SerialParity::Even => Self::Even,
         }
-    } else {
-        Some(NormalizedRecord::from_packet(&packet))
-    };
-
-    if let Some(record) = record {
-        let _ = emit_workspace_event(
-            app,
-            WorkspaceEvent::Record {
-                workspace_id: workspace_id.to_string(),
-                record,
-            },
-        );
     }
 }
 
-fn open_serial_port(options: &SerialConnectOptions) -> Result<Box<dyn SerialPort>> {
-    let builder = serialport::new(&options.port_name, options.baud_rate)
-        .data_bits(parse_data_bits(&options.data_bits)?)
-        .parity(parse_parity(&options.parity)?)
-        .stop_bits(parse_stop_bits(&options.stop_bits)?)
-        .flow_control(parse_flow_control(&options.flow_control)?)
-        .timeout(Duration::from_millis(options.timeout_ms.max(1)));
-
-    builder
-        .open()
-        .with_context(|| format!("failed to open serial port '{}'", options.port_name))
-}
-
-fn parse_data_bits(value: &str) -> Result<DataBits> {
-    match value {
-        "5" => Ok(DataBits::Five),
-        "6" => Ok(DataBits::Six),
-        "7" => Ok(DataBits::Seven),
-        "8" => Ok(DataBits::Eight),
-        _ => Err(anyhow!("unsupported dataBits value '{value}'")),
+impl From<SerialStopBits> for StopBits {
+    fn from(value: SerialStopBits) -> Self {
+        match value {
+            SerialStopBits::One => Self::One,
+            SerialStopBits::Two => Self::Two,
+        }
     }
 }
 
-fn parse_parity(value: &str) -> Result<Parity> {
-    match value.to_ascii_lowercase().as_str() {
-        "none" => Ok(Parity::None),
-        "odd" => Ok(Parity::Odd),
-        "even" => Ok(Parity::Even),
-        _ => Err(anyhow!("unsupported parity value '{value}'")),
-    }
-}
-
-fn parse_stop_bits(value: &str) -> Result<StopBits> {
-    match value {
-        "1" => Ok(StopBits::One),
-        "2" => Ok(StopBits::Two),
-        _ => Err(anyhow!("unsupported stopBits value '{value}'")),
-    }
-}
-
-fn parse_flow_control(value: &str) -> Result<FlowControl> {
-    match value.to_ascii_lowercase().as_str() {
-        "none" => Ok(FlowControl::None),
-        "software" => Ok(FlowControl::Software),
-        "hardware" => Ok(FlowControl::Hardware),
-        _ => Err(anyhow!("unsupported flowControl value '{value}'")),
+impl From<SerialFlowControl> for FlowControl {
+    fn from(value: SerialFlowControl) -> Self {
+        match value {
+            SerialFlowControl::None => Self::None,
+            SerialFlowControl::Software => Self::Software,
+            SerialFlowControl::Hardware => Self::Hardware,
+        }
     }
 }
