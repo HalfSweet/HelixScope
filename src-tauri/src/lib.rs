@@ -1,14 +1,26 @@
-// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-#[tauri::command]
-fn greet(name: &str) -> String {
-    format!("Hello, {}! You've been greeted from Rust!", name)
-}
+mod commands;
+mod error;
+mod events;
+mod models;
+mod scripting;
+mod state;
+mod transport;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![greet])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .manage(state::SessionRegistry::default())
+        .invoke_handler(tauri::generate_handler![
+            commands::bootstrap_app_state,
+            commands::list_serial_ports,
+            commands::connect_workspace,
+            commands::disconnect_workspace,
+            commands::send_workspace_data,
+            commands::update_workspace_script
+        ]);
+
+    if let Err(error) = app.run(tauri::generate_context!()) {
+        eprintln!("failed to run HelixScope backend: {error}");
+    }
 }
