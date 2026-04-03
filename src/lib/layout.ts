@@ -15,32 +15,38 @@ export const PANEL_DEFINITIONS: Record<
     title: string;
     targetTabset: string;
     description: string;
+    duplicateDock: DockLocation;
   }
 > = {
   "session-inspector": {
     title: "Session",
     targetTabset: "session-set",
-    description: "Connection controls and serial settings"
+    description: "Connection controls and serial settings",
+    duplicateDock: DockLocation.BOTTOM
   },
   "text-viewer": {
     title: "Text",
     targetTabset: "stream-set",
-    description: "Decoded stream output"
+    description: "Decoded stream output",
+    duplicateDock: DockLocation.RIGHT
   },
   "hex-viewer": {
     title: "HEX",
     targetTabset: "stream-set",
-    description: "Raw byte inspection"
+    description: "Raw byte inspection",
+    duplicateDock: DockLocation.BOTTOM
   },
   "plot-viewer": {
     title: "Plot",
     targetTabset: "analysis-set",
-    description: "Streaming numeric samples"
+    description: "Streaming numeric samples",
+    duplicateDock: DockLocation.BOTTOM
   },
   "script-editor": {
     title: "Script",
     targetTabset: "analysis-set",
-    description: "QuickJS transform editor"
+    description: "QuickJS transform editor",
+    duplicateDock: DockLocation.RIGHT
   }
 };
 
@@ -100,12 +106,18 @@ export function createDefaultLayout(): { model: Model; snapshot: IJsonModel } {
   };
 }
 
-export function createPanelNode(kind: PanelKind, closeable = true) {
+export function createPanelNode(
+  kind: PanelKind,
+  closeable = true,
+  instanceIndex = 1
+) {
+  const title = PANEL_DEFINITIONS[kind].title;
+
   return {
     type: "tab",
     id: createId(kind),
     component: kind,
-    name: PANEL_DEFINITIONS[kind].title,
+    name: instanceIndex > 1 ? `${title} ${instanceIndex}` : title,
     enableClose: closeable,
     config: {
       kind
@@ -116,11 +128,38 @@ export function createPanelNode(kind: PanelKind, closeable = true) {
 export function addPanelToModel(model: Model, kind: PanelKind) {
   const preferredTarget = PANEL_DEFINITIONS[kind].targetTabset;
   const targetNode = model.getNodeById(preferredTarget) ?? model.getFirstTabSet();
+  if (!targetNode) {
+    return;
+  }
+
   const targetId = targetNode.getId();
+  const instanceIndex = countPanelsOfKind(model, kind) + 1;
+  const location =
+    instanceIndex === 1
+      ? DockLocation.CENTER
+      : PANEL_DEFINITIONS[kind].duplicateDock;
 
   model.doAction(
-    Actions.addNode(createPanelNode(kind), targetId, DockLocation.CENTER, -1, true)
+    Actions.addNode(
+      createPanelNode(kind, true, instanceIndex),
+      targetId,
+      location,
+      -1,
+      true
+    )
   );
+}
+
+function countPanelsOfKind(model: Model, kind: PanelKind): number {
+  let total = 0;
+
+  model.visitNodes((node: Node) => {
+    if (node.getType() === "tab" && node.getId().startsWith(`${kind}-`)) {
+      total += 1;
+    }
+  });
+
+  return total;
 }
 
 export function countTabs(model: Model): number {
