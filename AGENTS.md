@@ -108,6 +108,42 @@ represent:
 
 This keeps the transport adapters and the UI loosely coupled.
 
+### Current Tauri Contract
+
+The current milestone uses one global event channel:
+
+- `helixscope://workspace-event`
+
+Current commands:
+
+- `bootstrap_app_state`
+- `list_serial_ports`
+- `connect_workspace`
+- `disconnect_workspace`
+- `send_workspace_data`
+- `update_workspace_script`
+
+Current event union:
+
+- `transport-state`
+  - fields: `workspaceId`, `state`, `message?`
+- `record`
+  - fields: `workspaceId`, `record`
+- `script-log`
+  - fields: `workspaceId`, `level`, `message`, `timestamp`
+
+Current transport states:
+
+- `connecting`
+- `connected`
+- `disconnected`
+- `error`
+
+Current direction values:
+
+- `rx`
+- `tx`
+
 ## Transport Abstraction
 
 Transport backends should be modeled behind a common Rust service boundary.
@@ -186,6 +222,20 @@ Suggested host capabilities:
 - produce decoded text
 - emit numeric samples
 - log script messages
+
+Current milestone script contract:
+
+- scripts define a global `transform(packet)` function
+- the host exposes `Helix.utf8(bytes)`, `Helix.ascii(bytes)`,
+  `Helix.hex(bytes)`, and `Helix.bytes(numberArray)`
+- `packet` currently contains `workspaceId`, `timestamp`, `direction`, and
+  `rawBytes`
+- the return object may include:
+  - `drop: boolean`
+  - `rawBytes: number[]`
+  - `textPreview: string`
+  - `annotationText: string[]`
+  - `sampleValues: number[]`
 
 ## Frontend State
 
