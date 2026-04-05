@@ -61,8 +61,6 @@ export interface SerialSettings {
   parity: string;
   stopBits: string;
   flowControl: string;
-  timeoutMs: number;
-  readChunkSize: number;
 }
 
 export interface WorkspaceStats {

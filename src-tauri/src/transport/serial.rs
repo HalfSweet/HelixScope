@@ -1,6 +1,7 @@
 use crate::models::{
     now_millis, ConnectWorkspaceRequest, NormalizedRecord, PacketDirection, RawPacket,
     SerialConnectOptions, SerialPortDescriptor, TransportState, WorkspaceEvent,
+    SERIAL_READ_CHUNK_SIZE, SERIAL_READ_TIMEOUT_MS,
 };
 use crate::script;
 use crate::state::{emit_script_error, emit_workspace_event};
@@ -63,7 +64,7 @@ pub fn list_serial_ports() -> Result<Vec<SerialPortDescriptor>> {
 pub fn spawn_serial_session(app: AppHandle, request: ConnectWorkspaceRequest) -> Result<ManagedSession> {
     let port = open_serial_port(&request.serial)?;
     let workspace_id = request.workspace_id.clone();
-    let read_chunk_size = request.serial.read_chunk_size.max(1);
+    let read_chunk_size = SERIAL_READ_CHUNK_SIZE;
     let mut script_source = request.script_source.clone();
     let (sender, receiver) = mpsc::channel();
 
@@ -216,7 +217,7 @@ fn open_serial_port(options: &SerialConnectOptions) -> Result<Box<dyn SerialPort
         .parity(parse_parity(&options.parity)?)
         .stop_bits(parse_stop_bits(&options.stop_bits)?)
         .flow_control(parse_flow_control(&options.flow_control)?)
-        .timeout(Duration::from_millis(options.timeout_ms.max(1)));
+        .timeout(Duration::from_millis(SERIAL_READ_TIMEOUT_MS));
 
     builder
         .open()

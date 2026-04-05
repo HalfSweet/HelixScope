@@ -2,6 +2,9 @@ use serde::{Deserialize, Serialize};
 
 pub const WORKSPACE_EVENT_CHANNEL: &str = "helixscope://workspace-event";
 
+pub(crate) const SERIAL_READ_TIMEOUT_MS: u64 = 10;
+pub(crate) const SERIAL_READ_CHUNK_SIZE: usize = 1024;
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppBootstrap {
@@ -82,10 +85,6 @@ pub struct SerialConnectOptions {
     pub stop_bits: String,
     #[serde(default = "default_flow_control")]
     pub flow_control: String,
-    #[serde(default = "default_timeout_ms")]
-    pub timeout_ms: u64,
-    #[serde(default = "default_read_chunk_size")]
-    pub read_chunk_size: usize,
 }
 
 impl Default for SerialConnectOptions {
@@ -97,8 +96,6 @@ impl Default for SerialConnectOptions {
             parity: default_parity(),
             stop_bits: default_stop_bits(),
             flow_control: default_flow_control(),
-            timeout_ms: default_timeout_ms(),
-            read_chunk_size: default_read_chunk_size(),
         }
     }
 }
@@ -350,14 +347,6 @@ fn default_stop_bits() -> String {
 
 fn default_flow_control() -> String {
     "none".to_string()
-}
-
-fn default_timeout_ms() -> u64 {
-    50
-}
-
-fn default_read_chunk_size() -> usize {
-    512
 }
 
 const SAMPLE_SCRIPT: &str = r#"function transform(packet) {
