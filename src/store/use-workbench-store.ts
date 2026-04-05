@@ -26,8 +26,6 @@ function createSerialDefaults(): SerialSettings {
     parity: "none",
     stopBits: "1",
     flowControl: "none",
-    timeoutMs: 50,
-    readChunkSize: 512
   };
 }
 
@@ -101,15 +99,22 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
       return;
     }
 
+    // Set immediately to prevent duplicate calls from StrictMode.
+    set({ initialized: true });
+
     const bootstrap = await backend.bootstrapAppState();
     const workspace = createWorkspace(1, bootstrap.sampleScript);
 
     set({
-      initialized: true,
       bootstrap,
       backendMode: backend.getBackendMode(),
       workspaces: [workspace],
       activeWorkspaceId: workspace.id
+    });
+
+    // Subscribe to workspace events once, guarded by `initialized`.
+    void backend.subscribeWorkspaceEvents((payload) => {
+      get().applyWorkspaceEvent(payload);
     });
 
     await get().refreshPorts(workspace.id);

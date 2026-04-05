@@ -49,38 +49,38 @@
 }
 
 :root {
-  --background: oklch(0.97 0.01 260);
-  --foreground: oklch(0.27 0.01 258);
-  --card: oklch(0.99 0.002 255 / 78%);
-  --card-foreground: oklch(0.24 0.01 258);
-  --popover: oklch(0.99 0.002 255 / 94%);
-  --popover-foreground: oklch(0.24 0.01 258);
-  --primary: oklch(0.54 0.08 260);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.95 0.006 255);
-  --secondary-foreground: oklch(0.28 0.01 258);
-  --muted: oklch(0.96 0.006 255);
-  --muted-foreground: oklch(0.52 0.012 255);
-  --accent: oklch(0.94 0.015 255);
-  --accent-foreground: oklch(0.24 0.01 258);
+  --background: #eef2f6;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #4f70d8;
+  --primary-foreground: #ffffff;
+  --secondary: #e8edf3;
+  --secondary-foreground: #1e293b;
+  --muted: #e2e8f0;
+  --muted-foreground: #64748b;
+  --accent: #e2e8f0;
+  --accent-foreground: #0f172a;
   --destructive: oklch(0.62 0.19 27);
-  --border: oklch(0.86 0.008 255);
-  --input: oklch(0.88 0.008 255);
-  --ring: oklch(0.68 0.05 255 / 55%);
+  --border: #cbd5e1;
+  --input: #cbd5e1;
+  --ring: rgba(79, 112, 216, 0.5);
   --chart-1: oklch(0.67 0.08 254);
   --chart-2: oklch(0.74 0.07 185);
   --chart-3: oklch(0.79 0.1 100);
   --chart-4: oklch(0.63 0.08 320);
   --chart-5: oklch(0.62 0.08 35);
   --radius: 0.95rem;
-  --sidebar: oklch(0.985 0.003 255);
-  --sidebar-foreground: oklch(0.24 0.01 258);
-  --sidebar-primary: oklch(0.54 0.08 260);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.95 0.008 255);
-  --sidebar-accent-foreground: oklch(0.24 0.01 258);
-  --sidebar-border: oklch(0.87 0.008 255);
-  --sidebar-ring: oklch(0.68 0.05 255 / 55%);
+  --sidebar: #f8fafc;
+  --sidebar-foreground: #0f172a;
+  --sidebar-primary: #4f70d8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e8edf3;
+  --sidebar-accent-foreground: #0f172a;
+  --sidebar-border: #cbd5e1;
+  --sidebar-ring: rgba(79, 112, 216, 0.5);
 }
 
 @layer base {
@@ -109,17 +109,14 @@
   button {
     @apply cursor-pointer;
   }
-
-  ::selection {
-    background: color-mix(in oklab, var(--primary) 26%, white);
-    color: var(--foreground);
-  }
 }
 
 .workspace-layout-shell {
   min-width: 0;
   position: relative;
 }
+
+/* === FlexLayout === */
 
 .helixscope-layout {
   position: relative;
@@ -142,76 +139,66 @@
   min-height: 0;
 }
 
-.helixscope-layout .flexlayout__splitter {
+/* Tabset (panel container) */
+.helixscope-layout .flexlayout__tabset {
+  overflow: hidden;
+  border: 1.5px solid #c9d4df;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: 0px 10px 24px rgba(15, 23, 42, 0.06);
+}
+
+/* Tabset header (tab strip) */
+.helixscope-layout .flexlayout__tabset_header {
+  min-height: 36px;
+  padding-inline: 8px;
+  border-bottom: 1px solid #e3e9ef;
+  background: #ffffff;
+}
+
+/* Tab button */
+.helixscope-layout .flexlayout__tab_button {
+  margin: 4px 4px 0 0;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #64748b;
+  font-family: 'Inter', 'Geist Variable', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.helixscope-layout .flexlayout__tab_button:hover {
+  color: #0f172a;
+}
+
+.helixscope-layout .flexlayout__tab_button--selected {
+  color: #0f172a;
   background: transparent;
 }
 
-.helixscope-layout .flexlayout__splitter:hover,
-.helixscope-layout .flexlayout__splitter_drag {
-  background: rgba(79, 112, 216, 0.12);
-}
-
-.helixscope-layout .flexlayout__outline_rect {
-  border: 2px solid rgba(79, 112, 216, 0.45);
-  border-radius: 16px;
-}
-
-.helixscope-layout .flexlayout__tabset {
-  overflow: hidden;
-  border: 1px solid rgba(15, 23, 42, 0.06);
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.54);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.65),
-    0 18px 40px rgba(15, 23, 42, 0.05);
-  backdrop-filter: blur(16px);
-}
-
-.helixscope-layout .flexlayout__tabset_header {
-  min-height: 42px;
-  padding-inline: 12px;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(246, 249, 252, 0.86));
-}
-
+/* Tab close button */
 .helixscope-layout .flexlayout__tab_toolbar_button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 0.65rem;
-  background: transparent;
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  border: 1px solid #d5dee8;
+  background: #f6f8fb;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .helixscope-layout .flexlayout__tab_toolbar_button:hover {
-  background: rgba(15, 23, 42, 0.05);
+  background: #eef2f6;
 }
 
-.helixscope-layout .flexlayout__tab_button {
-  margin: 5px 4px 0 0;
-  border: 1px solid transparent;
-  border-radius: 12px 12px 0 0;
-  background: transparent;
-  color: #5f6b7f;
-  transition:
-    background-color 120ms ease,
-    border-color 120ms ease,
-    color 120ms ease;
-}
-
-.helixscope-layout .flexlayout__tab_button:hover {
-  color: #172033;
-}
-
-.helixscope-layout .flexlayout__tab_button--selected {
-  border-color: rgba(15, 23, 42, 0.08);
-  background: rgba(255, 255, 255, 0.96);
-  color: #172033;
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
-}
-
+/* Tab content area */
 .helixscope-layout .flexlayout__tabset_content {
   border-top: none;
   background: transparent;
@@ -221,11 +208,69 @@
   background: transparent;
 }
 
-.helixscope-layout .flexlayout__tab_button_content {
-  font-size: 12px;
-  letter-spacing: 0.01em;
+/* Splitters — invisible by default, grip dots appear on hover */
+.helixscope-layout .flexlayout__splitter {
+  position: relative;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  transition: background-color 200ms ease, border-color 200ms ease;
 }
 
+.helixscope-layout .flexlayout__splitter::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+/* Vertical splitter grip dots (horizontal bar of 3 dots) */
+.helixscope-layout .flexlayout__splitter_horz::after {
+  /* 3 horizontal dots centered */
+  background:
+    radial-gradient(circle, #9aa8b8 1px, transparent 1px) calc(50% - 8px) 50% / 4px 4px no-repeat,
+    radial-gradient(circle, #9aa8b8 1px, transparent 1px) 50% 50% / 4px 4px no-repeat,
+    radial-gradient(circle, #9aa8b8 1px, transparent 1px) calc(50% + 8px) 50% / 4px 4px no-repeat;
+}
+
+/* Horizontal splitter grip dots (vertical column of 3 dots) */
+.helixscope-layout .flexlayout__splitter_vert::after {
+  /* 3 vertical dots centered */
+  background:
+    radial-gradient(circle, #9aa8b8 1px, transparent 1px) 50% calc(50% - 8px) / 4px 4px no-repeat,
+    radial-gradient(circle, #9aa8b8 1px, transparent 1px) 50% 50% / 4px 4px no-repeat,
+    radial-gradient(circle, #9aa8b8 1px, transparent 1px) 50% calc(50% + 8px) / 4px 4px no-repeat;
+}
+
+.helixscope-layout .flexlayout__splitter:hover,
+.helixscope-layout .flexlayout__splitter_drag {
+  background: #e4eaf0;
+  border-color: #d1d9e3;
+}
+
+.helixscope-layout .flexlayout__splitter:hover::after,
+.helixscope-layout .flexlayout__splitter_drag::after {
+  opacity: 1;
+}
+
+/* Drag outline */
+.helixscope-layout .flexlayout__outline_rect {
+  border: 2px solid rgba(79, 112, 216, 0.45);
+  border-radius: 22px;
+}
+
+/* Tab button content text */
+.helixscope-layout .flexlayout__tab_button_content {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+/* Sizer and drag rect */
 .helixscope-layout .flexlayout__tabset_sizer {
   background: transparent;
 }

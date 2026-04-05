@@ -25,13 +25,13 @@ export const PANEL_DEFINITIONS: Record<
     duplicateDock: DockLocation.BOTTOM
   },
   "text-viewer": {
-    title: "Text",
+    title: "Stream",
     targetTabset: "stream-set",
     description: "Decoded stream output",
     duplicateDock: DockLocation.RIGHT
   },
   "hex-viewer": {
-    title: "HEX",
+    title: "Hex",
     targetTabset: "stream-set",
     description: "Raw byte inspection",
     duplicateDock: DockLocation.BOTTOM
